@@ -3,6 +3,10 @@
 #' Analyzes metadata for explicit joins and optionally scans data to infer
 #' additional joins. Handles single- and multi-variable join keys.
 #'
+#' Only tables whose `is_primary_key` is `TRUE` (see [table_info()]) are used
+#' as join targets in the metadata scan. A metadata table without an
+#' `is_primary_key` column is treated as if every row were `TRUE`.
+#'
 #' @param metadata_dt A data.table containing the master metadata.
 #' @param data_list A named list of data.tables (names match `table_name` in `metadata_dt`). 
 #'        If provided, scans data to find inferred join paths. Defaults to `NULL`.
@@ -23,7 +27,13 @@ map_join_paths <- function(metadata_dt, data_list = NULL) {
 
   all_paths <- list()
 
-  pks_raw <- metadata_dt[, .(table_name, identifier_columns)]
+  # Identifiers flagged as non-unique describe a table's grain only; joining
+  # to them would multiply rows, so they are never join targets.
+  pk_rows <- metadata_dt
+  if ("is_primary_key" %in% names(metadata_dt)) {
+    pk_rows <- metadata_dt[!(is_primary_key %in% FALSE)]
+  }
+  pks_raw <- pk_rows[, .(table_name, identifier_columns)]
   pks_raw[, temp_key_string := sapply(identifier_columns, create_key_string)]
   all_pks <- unique(pks_raw, by = c("table_name", "temp_key_string"))
   all_pks[, temp_key_string := NULL]
@@ -37,7 +47,7 @@ map_join_paths <- function(metadata_dt, data_list = NULL) {
     from_table_name <- all_grouping_keys[i, table_name]
     key_from <- all_grouping_keys[i, grouping_variable][[1]]
 
-    for (j in 1:nrow(all_pks)) {
+    for (j in seq_len(nrow(all_pks))) {
       to_table_name <- all_pks[j, table_name]
       key_to <- all_pks[j, identifier_columns][[1]]
 

@@ -33,7 +33,7 @@ test_that("table_info creates a data.table with correct list-column structure", 
   expect_s3_class(info_dt, "data.table")
 
   # 2. Check column names
-  expected_cols <- c("table_name", "source_identifier", "identifier_columns", "outcome_name",
+  expected_cols <- c("table_name", "source_identifier", "identifier_columns", "is_primary_key", "outcome_name",
                      "value_expression", "aggregated_name", "aggregation_function",
                      "grouping_variable")
   expect_named(info_dt, expected_cols)
@@ -66,7 +66,7 @@ test_that("table_info handles empty key_outcome_specs correctly", {
   expect_s3_class(info_dt_empty, "data.table")
   expect_equal(nrow(info_dt_empty), 0)
   # Check for the new column names
-  expected_cols <- c("table_name", "source_identifier", "identifier_columns", "outcome_name",
+  expected_cols <- c("table_name", "source_identifier", "identifier_columns", "is_primary_key", "outcome_name",
                      "value_expression", "aggregated_name", "aggregation_function",
                      "grouping_variable")
   expect_named(info_dt_empty, expected_cols)
@@ -125,4 +125,17 @@ test_that("table_info validates AggregationMethods structure", {
     table_info("test", "test.csv", "id", bad_specs_empty_group),
     "Each 'AggregationMethods' entry must have at least one 'GroupingVariable'"
   )
+})
+
+test_that("table_info records is_primary_key, defaulting to TRUE", {
+  specs <- list(list(OutcomeName = "n", ValueExpression = 1,
+                     AggregationMethods = list(list(AggregatedName = "n_by_id",
+                                                    AggregationFunction = "sum",
+                                                    GroupingVariables = "id"))))
+  expect_true(table_info("t", "t.csv", "id", specs)$is_primary_key)
+  expect_false(table_info("t", "t.csv", "id", specs, is_primary_key = FALSE)$is_primary_key)
+  expect_error(table_info("t", "t.csv", "id", specs, is_primary_key = NA),
+               "'is_primary_key' must be TRUE or FALSE.")
+  expect_error(table_info("t", "t.csv", "id", specs, is_primary_key = "yes"),
+               "'is_primary_key' must be TRUE or FALSE.")
 })

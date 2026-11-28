@@ -20,3 +20,8 @@ A \code{data.table} representing the "Join Map" with columns:
 Analyzes metadata for explicit joins and optionally scans data to infer
 additional joins. Handles single- and multi-variable join keys.
 }
+\details{
+Only tables whose \code{is_primary_key} is \code{TRUE} (see \code{\link[=table_info]{table_info()}}) are used
+as join targets in the metadata scan. A metadata table without an
+\code{is_primary_key} column is treated as if every row were \code{TRUE}.
+}

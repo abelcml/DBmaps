@@ -114,3 +114,25 @@ test_that("function throws errors for invalid input", {
   unnamed_list <- list(customers_data)
   expect_error(map_join_paths(meta, data_list = unnamed_list), "'data_list' must be a named list of data.tables.")
 })
+
+test_that("identifiers flagged is_primary_key = FALSE are never join targets", {
+  spec_by <- function(g) list(list(OutcomeName = "n", ValueExpression = 1,
+                                   AggregationMethods = list(list(
+                                     AggregatedName = paste0("n_by_", g),
+                                     AggregationFunction = "sum",
+                                     GroupingVariables = g))))
+  reg <- create_metadata_registry()
+  reg <- add_table(reg, table_info("products", "p", "product_id", spec_by("product_id")))
+  reg <- add_table(reg, table_info("views", "v", "product_id", spec_by("product_id"),
+                                   is_primary_key = FALSE))
+  reg <- add_table(reg, table_info("transactions", "t", "product_id", spec_by("product_id"),
+                                   is_primary_key = FALSE))
+  jm <- map_join_paths(reg)
+  expect_false(any(jm$table_to %in% c("views", "transactions")))
+  expect_setequal(jm$table_from, c("views", "transactions"))
+  expect_true(all(jm$table_to == "products"))
+
+  # metadata without the column behaves as before: every identifier is a key
+  old <- data.table::copy(reg)[, is_primary_key := NULL]
+  expect_true(any(map_join_paths(old)$table_to %in% c("views", "transactions")))
+})

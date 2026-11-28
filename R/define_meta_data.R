@@ -6,6 +6,11 @@
 #' @param source_identifier Character string, the file name or DB table identifier.
 #' @param identifier_columns Character vector, names of column(s) acting as primary key(s).
 #' @param key_outcome_specs A list of 'OutcomeSpec' lists.
+#' @param is_primary_key A single logical. `TRUE` (the default) means
+#'   `identifier_columns` uniquely identify each row, so other tables may join
+#'   to this table on them. Set it to `FALSE` when the columns only describe the
+#'   table's grain without being unique (e.g. foreign keys of an event table);
+#'   [map_join_paths()] then never uses them as a join target.
 #' @return A tidy data.table with the table's metadata. The `identifier_columns` and
 #'   `grouping_variables` columns are list-columns.
 #' @importFrom data.table rbindlist setcolorder data.table
@@ -35,11 +40,13 @@
 table_info <- function(table_name,
                        source_identifier,
                        identifier_columns,
-                       key_outcome_specs) {
+                       key_outcome_specs,
+                       is_primary_key = TRUE) {
   if (!is.character(table_name) || length(table_name) != 1) stop("'table_name' must be a single character string.")
   if (!is.character(source_identifier) || length(source_identifier) != 1) stop("'source_identifier' must be a single character string.")
   if (!is.character(identifier_columns) || length(identifier_columns) == 0) stop("'identifier_columns' must be a character vector with at least one column name.")
   if (!is.list(key_outcome_specs)) stop("'key_outcome_specs' must be a list.")
+  if (!is.logical(is_primary_key) || length(is_primary_key) != 1 || is.na(is_primary_key)) stop("'is_primary_key' must be TRUE or FALSE.")
 
   rows <- list()
   for (spec in key_outcome_specs) {
@@ -55,6 +62,7 @@ table_info <- function(table_name,
         table_name = table_name,
         source_identifier = source_identifier,
         identifier_columns = list(identifier_columns),
+        is_primary_key = is_primary_key,
         outcome_name = spec$OutcomeName,
         value_expression = deparse(spec$ValueExpression),
         aggregated_name = agg$AggregatedName,
@@ -69,6 +77,7 @@ table_info <- function(table_name,
       table_name = character(),
       source_identifier = character(),
       identifier_columns = list(),
+      is_primary_key = logical(),
       outcome_name = character(),
       value_expression = character(),
       aggregated_name = character(),
@@ -79,7 +88,7 @@ table_info <- function(table_name,
 
   dt <- data.table::rbindlist(rows)
   data.table::setcolorder(dt, c(
-    "table_name", "source_identifier", "identifier_columns",
+    "table_name", "source_identifier", "identifier_columns", "is_primary_key",
     "outcome_name", "value_expression", "aggregated_name",
     "aggregation_function", "grouping_variable"
   ))

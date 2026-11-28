@@ -24,8 +24,10 @@
 #' Tables whose primary key cannot be detected still receive a registry entry
 #' when they contain discovered foreign-key columns: those columns are used as
 #' the table's composite grain (mirroring the convention of describing a
-#' transactions-style table by `c("customer_id", "product_id", ...)`). Tables
-#' with neither a detectable identifier nor foreign keys are skipped with a
+#' transactions-style table by `c("customer_id", "product_id", ...)`). Such a
+#' grain is recorded with `is_primary_key = FALSE` unless the columns happen to
+#' be unique together, so [map_join_paths()] does not join sibling tables to
+#' each other through it. Tables with neither a detectable identifier nor foreign keys are skipped with a
 #' message. List-columns (e.g. BLOBs read from a database, which arrive as
 #' `blob` class columns) are ignored during detection.
 #'
@@ -106,9 +108,12 @@ discover_metadata <- function(data_list, tau = 0.95, min_card = 2,
   for (tbl in names(data_list)) {
     identifier <- .dm_pick_identifier(tbl, profiles[[tbl]])
     fk_cols <- unique(joins$col_from[joins$table_from == tbl])
+    is_pk <- TRUE
     if (is.na(identifier)) {
       if (length(fk_cols) > 0) {
         identifier <- fk_cols          # composite grain for keyless tables
+        # The grain is a key only if it is unique; an event table repeats it.
+        is_pk <- anyDuplicated(data_list[[tbl]], by = fk_cols) == 0
       } else {
         identifier <- .dm_find_composite_key(data_list[[tbl]], profiles[[tbl]],
                                              max_key_cols)
@@ -128,7 +133,8 @@ discover_metadata <- function(data_list, tau = 0.95, min_card = 2,
     ))
     registry <- add_table(
       registry,
-      table_info(tbl, paste0("discovered:", tbl), identifier, spec)
+      table_info(tbl, paste0("discovered:", tbl), identifier, spec,
+                 is_primary_key = is_pk)
     )
   }
   if (length(skipped) > 0) {

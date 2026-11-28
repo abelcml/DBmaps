@@ -284,3 +284,41 @@ test_that("the key returned is minimal, and max_key_cols caps the search", {
                  "Cube")
   expect_false("Cube" %in% reg$table_name)
 })
+test_that("a repeated foreign-key grain is not a join target for sibling tables", {
+  # views and purchases both point at products and repeat product_id, so
+  # product_id is their grain, not their key. Joining them to each other on it
+  # would multiply rows.
+  products <- data.table(product_id = 1:3, price = c(10, 20, 30))
+  views <- data.table(product_id = c(1, 1, 2, 3, 3), secs = c(5, 9, 2, 4, 7))
+  purchases <- data.table(product_id = c(1, 2, 2, 3), qty = c(1, 2, 1, 4))
+  reg <- discover_metadata(list(products = products, views = views,
+                                purchases = purchases))
+  flag <- function(tbl) reg$is_primary_key[reg$table_name == tbl][1]
+  expect_true(flag("products"))
+  expect_false(flag("views"))
+  expect_false(flag("purchases"))
+  jm <- map_join_paths(reg)
+  expect_true(has_join(jm, "views", "products"))
+  expect_true(has_join(jm, "purchases", "products"))
+  expect_false(has_join(jm, "views", "purchases"))
+})
+
+test_that("a foreign-key grain that is unique together is still a key", {
+  customers <- data.table(customer_id = 1:4, region = c("N", "S", "E", "W"))
+  products <- data.table(product_id = 1:3, price = c(10, 20, 30))
+  sales <- data.table(customer_id = c(1, 2, 3, 4, 1),
+                      product_id = c(1, 1, 2, 3, 2))   # every pair appears once
+  reg <- discover_metadata(list(customers = customers, products = products,
+                                sales = sales))
+  expect_true(reg$is_primary_key[reg$table_name == "sales"][1])
+})
+
+test_that("the bundled views and transactions are not joined to each other", {
+  reg <- discover_metadata(list(customers = customers, products = products,
+                                views = views, transactions = transactions))
+  expect_false(reg$is_primary_key[reg$table_name == "views"][1])
+  expect_false(reg$is_primary_key[reg$table_name == "transactions"][1])
+  jm <- map_join_paths(reg)
+  expect_true(has_join(jm, "transactions", "products"))
+  expect_false(has_join(jm, "transactions", "views"))
+})

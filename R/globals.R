@@ -4,6 +4,7 @@ utils::globalVariables(c(
   "aggregated_name",
   "grouping_variable",
   "identifier_columns",
+  "is_primary_key",
   "table_from",
   "table_name",
   "table_to",

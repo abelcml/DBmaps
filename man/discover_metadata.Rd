@@ -65,8 +65,10 @@ on value containment alone is unreliable, because any dense surrogate key
 Tables whose primary key cannot be detected still receive a registry entry
 when they contain discovered foreign-key columns: those columns are used as
 the table's composite grain (mirroring the convention of describing a
-transactions-style table by \code{c("customer_id", "product_id", ...)}). Tables
-with neither a detectable identifier nor foreign keys are skipped with a
+transactions-style table by \code{c("customer_id", "product_id", ...)}). Such a
+grain is recorded with \code{is_primary_key = FALSE} unless the columns happen to
+be unique together, so \code{\link[=map_join_paths]{map_join_paths()}} does not join sibling tables to
+each other through it. Tables with neither a detectable identifier nor foreign keys are skipped with a
 message. List-columns (e.g. BLOBs read from a database, which arrive as
 \code{blob} class columns) are ignored during detection.
 

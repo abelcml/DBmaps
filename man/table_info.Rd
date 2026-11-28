@@ -8,7 +8,8 @@ table_info(
   table_name,
   source_identifier,
   identifier_columns,
-  key_outcome_specs
+  key_outcome_specs,
+  is_primary_key = TRUE
 )
 }
 \arguments{
@@ -19,6 +20,12 @@ table_info(
 \item{identifier_columns}{Character vector, names of column(s) acting as primary key(s).}
 
 \item{key_outcome_specs}{A list of 'OutcomeSpec' lists.}
+
+\item{is_primary_key}{A single logical. \code{TRUE} (the default) means
+\code{identifier_columns} uniquely identify each row, so other tables may join
+to this table on them. Set it to \code{FALSE} when the columns only describe the
+table's grain without being unique (e.g. foreign keys of an event table);
+\code{\link[=map_join_paths]{map_join_paths()}} then never uses them as a join target.}
 }
 \value{
 A tidy data.table with the table's metadata. The \code{identifier_columns} and
